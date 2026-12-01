@@ -53,9 +53,9 @@
   .cancha{background:var(--tarjeta);border:1px solid var(--linea);border-radius:16px;padding:12px 12px 13px;
     position:relative;transition:transform .2s, box-shadow .2s}
   .cancha:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.06)}
-  .cancha .tope{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 8px}
-  .cancha .nombre{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--suave)}
-  .cancha .num{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:2.1rem;line-height:.9}
+  .cancha .tope{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:1.35rem;line-height:1;
+    margin:0 2px 9px}
+  .cancha .num{font-weight:700}
   .cancha svg.campo{display:block;width:100%;height:auto;border-radius:10px}
   .cancha .estado{margin-top:10px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:1rem}
   .cancha .icono{width:22px;height:22px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:14px}
@@ -86,7 +86,11 @@
   .acum .v{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:1.6rem;line-height:1;color:var(--azul)}
   .acum .l{font-size:.85rem;color:var(--suave);line-height:1.2}
   .acum > div{display:flex;align-items:baseline;gap:6px}
-  .horas{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+  .horas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .bloque:not(.abierto) .hora.extra{display:none}
+  .ver-mas{display:block;margin:12px auto 0;font:inherit;font-weight:600;font-size:.95rem;color:var(--club);
+    background:none;border:1px solid var(--linea);border-radius:999px;padding:7px 16px;cursor:pointer}
+  .ver-mas:hover{background:#eef3ef}
   .hora{border-radius:12px;padding:10px 4px 9px;text-align:center;background:#f7f4ec}
   .hora .h{font-weight:600;font-size:.9rem}
   .hora svg{width:42px;height:42px;margin:4px auto 2px;display:block}
@@ -109,6 +113,16 @@
   .pasos li{display:flex;gap:12px;align-items:flex-start;line-height:1.4}
   .pasos .n{flex:none;width:28px;height:28px;border-radius:50%;background:#eef3ef;color:var(--club);
     font-family:"Barlow Condensed",sans-serif;font-weight:700;display:grid;place-items:center}
+  details.pens summary .info{background:#eef3ef;font-size:.85rem}
+  .pens-sub{margin:0 18px 10px;color:var(--suave);font-size:.88rem;line-height:1.4}
+  .pens-lista{list-style:none;margin:0;padding:0 18px 16px;display:grid;gap:10px;max-height:420px;overflow-y:auto}
+  .pens-lista li{display:grid;grid-template-columns:5.2em 1fr;gap:10px;align-items:start;
+    border-top:1px solid var(--linea);padding-top:10px}
+  .pens-lista li:first-child{border-top:0;padding-top:0}
+  .pens-lista .cuando{font-family:"Barlow Condensed",sans-serif;font-weight:600;color:var(--club);line-height:1.35}
+  .pens-lista .lineas{display:grid;gap:3px;font-size:.92rem;line-height:1.4}
+  .pens-lista li.quieto .lineas{color:var(--suave)}
+  .pens-vacio{display:block!important;color:var(--suave)}
   .aviso-monitor{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:#fff6e5;border:1px solid #f1dcb0;
     color:#6b4e12;line-height:1.4;font-size:.95rem}
   .aviso-monitor::before{content:"⚠ "}
@@ -146,11 +160,20 @@
   footer .version{flex-basis:100%;text-align:right;font-size:.7rem;opacity:.6}   /* cambiarla al publicar */
 
   @media (max-width:760px){
-    .grilla{grid-template-columns:repeat(2,1fr);gap:10px}
+    .grilla{grid-template-columns:repeat(2,1fr);gap:8px}
+    /* celular: tarjeta compacta (dibujo chico a la izquierda, estado a la derecha), las 8 entran en una pantalla */
+    .cancha{display:grid;grid-template-columns:1fr 54px;align-items:center;column-gap:8px;
+      padding:10px 10px 10px 11px;border-radius:12px}
+    .cancha .tope{grid-column:1;grid-row:1;font-size:1.2rem;margin:0}
+    .cancha .img{grid-column:2;grid-row:1}
+    .cancha svg.campo{width:54px;border-radius:5px}
+    .cancha .franja{border-radius:5px}
+    .cancha .estado{grid-column:1 / -1;margin:8px 0 0;font-size:.95rem;gap:6px;line-height:1.15}
+    .cancha .icono{width:18px;height:18px;font-size:12px}
+    .cancha .hasta{grid-column:1 / -1;margin:2px 0 0 24px;font-size:.8rem;line-height:1.25}
     .horas{grid-template-columns:repeat(4,1fr)}
     .franjas{grid-template-columns:repeat(3,1fr)}
     h1{font-size:1.7rem}
-    .cancha .num{font-size:1.8rem}
   }
   @media (max-width:380px){ .resumen{font-size:1rem} }
 </style>
@@ -189,9 +212,18 @@
       </div>
     </div>
     <div class="horas" id="horas"></div>
-    <h3 class="subtit">Hoy y mañana</h3>
-    <div class="franjas" id="franjas"></div>
+    <div class="mas-clima" id="masClima" hidden>
+      <h3 class="subtit">Hoy y mañana</h3>
+      <div class="franjas" id="franjas"></div>
+    </div>
+    <button type="button" class="ver-mas" id="btnVerMas" aria-expanded="false" aria-controls="masClima">Ver más horas y mañana ▾</button>
   </section>
+
+  <details class="como pens" id="pensDet">
+    <summary><span class="info">💭</span>¿Qué está pensando el sistema?<span class="flecha">▾</span></summary>
+    <p class="pens-sub">Lo que reviso y decido en cada pasada (cada 10 minutos), lo más nuevo arriba. Últimas 6 horas.</p>
+    <ol class="pens-lista" id="pensLista"><li class="pens-vacio">Cargando…</li></ol>
+  </details>
 
   <details class="como">
     <summary><span class="info">?</span>¿Cómo funciona este panel?<span class="flecha">▾</span></summary>
@@ -207,7 +239,7 @@
   <footer>
     <span id="actualizado">—</span>
     <span>Se actualiza solo · Pronóstico: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> y <a href="https://openweathermap.org/" target="_blank" rel="noopener">OpenWeather</a></span>
-    <span class="version">versión 2026.11.12</span>
+    <span class="version">versión 2026.12.01</span>
   </footer>
 </div>
 
@@ -250,7 +282,7 @@ function armarGrilla(){
   for (let c = 1; c <= 8; c++){
     g.insertAdjacentHTML("beforeend",
       `<article class="cancha cargando" id="c${c}">
-         <div class="tope"><span class="nombre">Cancha</span><span class="num">${c}</span></div>
+         <h3 class="tope">Cancha <span class="num">${c}</span></h3>
          <div class="img">${campo()}<div class="franja"></div>${gotas()}</div>
          <div class="estado"><span class="icono"></span><span class="txt">—</span></div>
          <div class="hasta"></div>
@@ -495,7 +527,7 @@ async function cargarPronostico(){
       const t = new Date(h.time[i]), p = h.precipitation_probability[i] ?? 0, mm = h.precipitation[i] ?? 0;
       const raf = Math.round(h.wind_gusts_10m?.[i] ?? 0), vi = Math.round(h.wind_speed_10m?.[i] ?? 0);
       maxProb = Math.max(maxProb, p); total += mm;
-      html += `<div class="hora${i === i0 ? " ahora" : ""}">
+      html += `<div class="hora${i === i0 ? " ahora" : ""}${i >= i0 + 4 ? " extra" : ""}">
         <div class="h">${i === i0 ? "Ahora" : t.getHours() + " h"}</div>
         ${icono(p, mm, h.is_day[i] === 0)}
         <div class="t">${Math.round(h.temperature_2m?.[i] ?? 0)}°</div>
@@ -543,8 +575,54 @@ document.getElementById("btnCompartir").addEventListener("click", async () => {
   window.open("https://wa.me/?text=" + encodeURIComponent(texto + " " + url), "_blank", "noopener");
 });
 
+/* ---------- "pensamientos" del sistema (hoja Pensamientos de la planilla publica) ---------- */
+function pintarPensamientos(filas){
+  const ol = document.getElementById("pensLista");
+  ol.innerHTML = "";
+  if (!filas.length){ ol.innerHTML = '<li class="pens-vacio">Todavía no hay nada para mostrar.</li>'; return; }
+  filas.forEach(([cuando, txt]) => {
+    const li = document.createElement("li");
+    const lineas = String(txt).split("\n").filter(Boolean);
+    if (/no reviso las cámaras|No pude consultar/.test(txt) && lineas.length === 1) li.className = "quieto";
+    const c = document.createElement("span"); c.className = "cuando"; c.textContent = cuando;
+    const l = document.createElement("span"); l.className = "lineas";
+    lineas.forEach(t => { const d = document.createElement("span"); d.textContent = t; l.appendChild(d); });
+    li.append(c, l); ol.appendChild(li);
+  });
+}
+function cargarPensamientos(){
+  if (DEMO){
+    pintarPensamientos([
+      ["14:26", "Reviso las cámaras: el pronóstico marca 0,9 mm en esta hora\nCamino de cemento: mojado → está lloviendo o llovió hace poco\nCanchas 1 a 3: las veo húmedas (3,1% de agua)\nCancha 4: la veo seca\nCanchas 5 a 8: las veo con charcos (38,0% de agua)\nEstá lloviendo → ninguna cancha figura como habilitada\nCanchas 5, 6, 7, 8: no habilitadas"],
+      ["14:16", "Reviso las cámaras: el pronóstico marca 0,9 mm en esta hora\nCamino de cemento: mojado → está lloviendo o llovió hace poco\nCanchas 1 a 3: las veo secas · hay 4 personas jugando → no las inhabilito\nCanchas 5 a 8: las veo con charcos (31,5% de agua)\nCanchas 5 a 8: lo confirmo en la próxima pasada (mientras tanto, “consultá en el club”)"],
+      ["10:00 a 14:06", "Sin lluvia a la vista: no reviso las cámaras"]]);
+    return;
+  }
+  const cb = "pc" + Date.now(), s = document.createElement("script");
+  const limpiar = () => { delete window[cb]; s.remove(); };
+  window[cb] = resp => {
+    try {
+      pintarPensamientos((resp.table.rows || []).map(r => [r.c?.[0]?.f ?? r.c?.[0]?.v ?? "", r.c?.[1]?.v ?? ""])
+        .filter(([c, t]) => c && t));
+    } catch(e){}
+    limpiar();
+  };
+  s.onerror = limpiar;
+  s.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=Pensamientos&headers=1&tqx=responseHandler:${cb}&_=${Date.now()}`;
+  document.body.appendChild(s);
+}
+
+document.getElementById("btnVerMas").addEventListener("click", ev => {
+  const b = ev.currentTarget, bloque = b.closest(".bloque"), abierto = !bloque.classList.contains("abierto");
+  bloque.classList.toggle("abierto", abierto);
+  document.getElementById("masClima").hidden = !abierto;
+  b.setAttribute("aria-expanded", abierto);
+  b.textContent = abierto ? "Ver menos ▴" : "Ver más horas y mañana ▾";
+});
+
 armarGrilla();
-cargarEstado(); cargarPronostico();
+cargarEstado(); cargarPronostico(); cargarPensamientos();
+setInterval(cargarPensamientos, 60*1000);
 setInterval(cargarEstado, 60*1000);
 setInterval(pintarCanchas, 15*1000);
 setInterval(cargarPronostico, 15*60*1000);
