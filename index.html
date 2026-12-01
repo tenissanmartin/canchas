@@ -446,7 +446,8 @@ function franjasHoyManana(h, ahora){
         .map(([, i]) => i);
       if (!idx.length) continue;
       const v = k => idx.map(i => h[k][i] ?? 0);
-      const temps = v("temperature_2m");
+      let temps = idx.map(i => h.temperature_2m[i]).filter(x => x != null);   // en el respaldo puede faltar
+      if (!temps.length) temps = [NaN];
       out.push({
         dia: d === 0 ? "Hoy" : dia.toLocaleDateString("es-AR", {weekday: "long"}), nombre,
         pasada: d === 0 && ahora.getHours() >= hasta,
@@ -511,14 +512,58 @@ function ponerPronSub(){
   if (el) el.textContent = (llueveAhora ? "Está lloviendo. " : "") + textoPron;
 }
 
+// Respaldo (01/12/2026): si Open-Meteo no responde ("The service is overloaded"), el pronostico de OpenWeather
+// que publica el monitor en la hoja Pronostico de la planilla publica (la clave de OpenWeather no puede ir aca).
+function pronosticoRespaldo(){
+  return new Promise((ok, mal) => {
+    const cb = "pr" + Date.now(), s = document.createElement("script");
+    const limpiar = () => { delete window[cb]; s.remove(); clearTimeout(t); };
+    const t = setTimeout(() => { limpiar(); mal(new Error("timeout")); }, 15000);
+    window[cb] = resp => {
+      limpiar();
+      try {
+        const H = {time:[],precipitation:[],precipitation_probability:[],is_day:[],temperature_2m:[],wind_speed_10m:[],wind_gusts_10m:[]};
+        (resp.table.rows || []).forEach(r => {
+          const v = k => r.c?.[k]?.v;
+          if (!v(0)) return;
+          H.time.push(String(v(0))); H.precipitation.push(v(1) ?? 0); H.precipitation_probability.push(v(2) ?? 0);
+          H.is_day.push(v(3) ?? 1); H.temperature_2m.push(v(4)); H.wind_speed_10m.push(v(5) ?? 0); H.wind_gusts_10m.push(v(6) ?? 0);
+        });
+        H.time.length ? ok({hourly: H}) : mal(new Error("vacia"));
+      } catch(e){ mal(e); }
+    };
+    s.onerror = () => { limpiar(); mal(new Error("red")); };
+    s.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=Pronostico&headers=1&tqx=responseHandler:${cb}&_=${Date.now()}`;
+    document.body.appendChild(s);
+  });
+}
+
+let reintentoPron = null;
 async function cargarPronostico(){
   const cont = document.getElementById("horas");
+  clearTimeout(reintentoPron);
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}` +
+    `&hourly=precipitation,precipitation_probability,is_day,temperature_2m,wind_speed_10m,wind_gusts_10m` +
+    `&models=${MODELOS.join(",")}&past_days=7&forecast_days=2&wind_speed_unit=kmh` +
+    `&timezone=America%2FArgentina%2FBuenos_Aires`;
+  let j = null, respaldo = false;
   try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}` +
-      `&hourly=precipitation,precipitation_probability,is_day,temperature_2m,wind_speed_10m,wind_gusts_10m` +
-      `&models=${MODELOS.join(",")}&past_days=7&forecast_days=2&wind_speed_unit=kmh` +
-      `&timezone=America%2FArgentina%2FBuenos_Aires`;
-    const j = DEMO ? demoPron() : consenso(await (await fetch(url)).json());
+    if (DEMO) j = demoPron();
+    else {
+      const r = await fetch(url), d = await r.json();
+      if (!r.ok || d.error || !d.hourly) throw new Error("Open-Meteo no responde");
+      j = consenso(d);
+    }
+  } catch(e){
+    try { j = await pronosticoRespaldo(); respaldo = true; } catch(e2){ j = null; }
+  }
+  if (!j){
+    cont.innerHTML = '<div class="sub">El servicio del pronóstico no responde. Lo reintento en unos minutos.</div>';
+    reintentoPron = setTimeout(cargarPronostico, 2*60*1000);
+    return;
+  }
+  if (respaldo) reintentoPron = setTimeout(cargarPronostico, 5*60*1000);   // volver a Open-Meteo apenas ande
+  try {
     const h = j.hourly, ahora = new Date();
     let i0 = h.time.findIndex(t => new Date(t) > new Date(ahora.getTime() - 3600000));
     if (i0 < 0) i0 = 0;
@@ -544,7 +589,7 @@ async function cargarPronostico(){
         ${icono(f.prob, f.mm, f.noche)}
         <div class="p">${f.prob}%</div>
         <div class="x">${f.mm >= 0.1 ? f.mm.toFixed(1).replace(".", ",") + " mm" : "sin lluvia"}</div>
-        <div class="tt">${f.tmin === f.tmax ? f.tmax : f.tmin + "° a " + f.tmax}°</div>
+        <div class="tt">${isNaN(f.tmax) ? "" : (f.tmin === f.tmax ? f.tmax : f.tmin + "° a " + f.tmax) + "°"}</div>
         <div class="x">${f.rafaga >= 40 ? `<b style="color:#b7791f">${VIENTO}ráfagas ${f.rafaga} km/h</b>` : `${VIENTO}${f.viento} km/h`}</div>
       </div>`).join("");
 
@@ -555,12 +600,16 @@ async function cargarPronostico(){
     }, 0);
     document.getElementById("acumV").textContent = acum.toFixed(1).replace(".", ",");
     // "está lloviendo" ya no sale de aca (un solo modelo se equivoca): lo pone el monitor en la planilla
-    textoPron = maxProb < 20 ? "No se espera lluvia en las próximas 8 horas." :
-       `Probabilidad máxima ${maxProb}% · ${total.toFixed(1).replace(".", ",")} mm esperados en 8 horas.`;
+    textoPron = (maxProb < 20 ? "No se espera lluvia en las próximas 8 horas." :
+       `Probabilidad máxima ${maxProb}% · ${total.toFixed(1).replace(".", ",")} mm esperados en 8 horas.`) +
+       (respaldo ? " (Pronóstico de respaldo: OpenWeather.)" : "");
     ponerPronSub();
-    document.getElementById("ultimaLluvia").textContent = ultimaLluvia(h, ahora, llueveAhora);
+    let ult = ultimaLluvia(h, ahora, llueveAhora);
+    if (respaldo && ult === "Sin lluvia en los últimos días.") ult = "Sin lluvia en las últimas horas.";
+    document.getElementById("ultimaLluvia").textContent = ult;
   } catch(e){
-    cont.innerHTML = '<div class="sub">No se pudo cargar el pronóstico.</div>';
+    cont.innerHTML = '<div class="sub">El servicio del pronóstico no responde. Lo reintento en unos minutos.</div>';
+    reintentoPron = setTimeout(cargarPronostico, 2*60*1000);
   }
 }
 
