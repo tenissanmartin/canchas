@@ -60,6 +60,8 @@
   .cancha .estado{margin-top:10px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:1rem}
   .cancha .icono{width:22px;height:22px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:14px}
   .cancha .hasta{font-size:.86rem;color:var(--suave);margin:2px 0 0 30px;min-height:1.1em}
+  .cancha .res{font-size:.78rem;font-weight:600;color:#55625a;margin:4px 0 0 30px;letter-spacing:.01em}
+  .cancha .res::before{content:"● ";font-size:.6rem;vertical-align:1px;opacity:.6}
   .cancha.ok{border-color:#cfe8d8}
   .cancha.ok .estado{color:var(--ok)} .cancha.ok .icono{background:var(--ok)}
   .cancha.no{border-color:#f0c4bf;background:linear-gradient(#fff9f8,#fff)}
@@ -171,6 +173,7 @@
     .cancha .estado{grid-column:1 / -1;margin:8px 0 0;font-size:.95rem;gap:6px;line-height:1.15}
     .cancha .icono{width:18px;height:18px;font-size:12px}
     .cancha .hasta{grid-column:1 / -1;margin:2px 0 0 24px;font-size:.8rem;line-height:1.25}
+    .cancha .res{grid-column:1 / -1;margin:3px 0 0 24px;font-size:.74rem}
     .horas{grid-template-columns:repeat(4,1fr)}
     .franjas{grid-template-columns:repeat(3,1fr)}
     h1{font-size:1.7rem}
@@ -239,7 +242,7 @@
   <footer>
     <span id="actualizado">—</span>
     <span>Se actualiza solo · Pronóstico: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> y <a href="https://openweathermap.org/" target="_blank" rel="noopener">OpenWeather</a></span>
-    <span class="version">versión 2026.12.01</span>
+    <span class="version">versión 2026.12.02</span>
   </footer>
 </div>
 
@@ -249,6 +252,7 @@ const LAT = -34.607, LON = -58.531;
 const VIEJO_MIN = 40;           // si el monitor no actualiza hace mas de esto, se avisa
 const DEMO = location.hash === "#demo";
 let tramosPorCancha = {}, humedaPorCancha = {}, nivelPorCancha = {}, ultimaAct = null, errorPanel = false;
+let reservaPorCancha = {};   // H de la planilla: "13:00=Riego|13:30=|14:00=Reservada" (solo la categoria)
 let llueveAhora = false;
 const CONDICION = {humeda: "Cancha húmeda", charco: "Cancha con charcos", espejo: "Cancha inundada"};
 
@@ -286,6 +290,7 @@ function armarGrilla(){
          <div class="img">${campo()}<div class="franja"></div>${gotas()}</div>
          <div class="estado"><span class="icono"></span><span class="txt">—</span></div>
          <div class="hasta"></div>
+         <div class="res" hidden></div>
        </article>`);
   }
 }
@@ -331,6 +336,13 @@ function pintarCanchas(){
       el.querySelector(".txt").textContent = "Habilitada";
       el.querySelector(".hasta").textContent = "";
     }
+    // tipo de reserva del turno actual (Reservada, Interclub, Riego, Mantenimiento, Escuelita, No apta)
+    const tu = f2(ahora.getHours()) + ":" + (ahora.getMinutes() < 30 ? "00" : "30");
+    const res = String(reservaPorCancha[c] || "").split("|").map(x => x.split("=")).find(([h]) => h === tu);
+    const viejo = !ultimaAct || (ahora - ultimaAct) / 60000 > VIEJO_MIN;
+    const r = el.querySelector(".res");
+    r.textContent = (!viejo && res && res[1]) ? res[1] : "";
+    r.hidden = !r.textContent;
   }
   const r = document.getElementById("resumen");
   r.classList.toggle("alerta", no > 0);
@@ -362,6 +374,9 @@ function cargarEstado(){
     const tramo = `${hoy} ${f(d.getHours())}:00-${f(fin.getHours())}:${f(fin.getMinutes())}`;
     tramosPorCancha = {5:tramo,6:tramo,7:tramo,8:tramo};
     nivelPorCancha = {5:"charco",6:"charco",7:"espejo",8:"humeda"};
+    const tu = `${f(d.getHours())}:${d.getMinutes() < 30 ? "00" : "30"}`;
+    reservaPorCancha = {1:`${tu}=Interclub`, 2:`${tu}=Interclub`, 3:`${tu}=Reservada`, 4:`${tu}=Escuelita`,
+                        5:`${tu}=Riego`, 6:`${tu}=Mantenimiento`, 7:`${tu}=No apta (club)`, 8:`${tu}=`};
     ultimaAct = new Date(d.getTime() - 4*60000);
     llueveAhora = true; ponerPronSub();
     pintarCanchas(); return;
@@ -371,10 +386,11 @@ function cargarEstado(){
   const t = setTimeout(() => { errorPanel = true; limpiar(); pintarCanchas(); }, 15000);
   window[cb] = resp => {
     try {
-      const nuevo = {}, nuevoHum = {}, nuevoNiv = {}; let ult = null, llueve = false, aviso = "";
+      const nuevo = {}, nuevoHum = {}, nuevoNiv = {}, nuevoRes = {}; let ult = null, llueve = false, aviso = "";
       (resp.table.rows || []).forEach(r => {
         const c = r.c?.[0]?.v, v = r.c?.[1]?.v;
-        if (c){ nuevo[Math.round(c)] = v || ""; nuevoHum[Math.round(c)] = r.c?.[3]?.v || ""; nuevoNiv[Math.round(c)] = r.c?.[4]?.v || ""; }
+        if (c){ nuevo[Math.round(c)] = v || ""; nuevoHum[Math.round(c)] = r.c?.[3]?.v || ""; nuevoNiv[Math.round(c)] = r.c?.[4]?.v || "";
+                nuevoRes[Math.round(c)] = r.c?.[7]?.v || ""; }
         // F: "si" si llueve ahora. Lo decide el monitor con varios modelos del clima (uno solo se equivoca)
         if (String(r.c?.[5]?.v ?? "").toLowerCase() === "si") llueve = true;
         // G: aviso del monitor (ej. "el pronostico dice que llueve pero no puedo ver las camaras")
@@ -385,7 +401,8 @@ function cargarEstado(){
         else if ((m = txt.match(/(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2})/))) dt = new Date(+m[1], m[2]-1, +m[3], +m[4], +m[5]);
         if (dt && (!ult || dt > ult)) ult = dt;
       });
-      tramosPorCancha = nuevo; humedaPorCancha = nuevoHum; nivelPorCancha = nuevoNiv; ultimaAct = ult; errorPanel = false;
+      tramosPorCancha = nuevo; humedaPorCancha = nuevoHum; nivelPorCancha = nuevoNiv; reservaPorCancha = nuevoRes;
+      ultimaAct = ult; errorPanel = false;
       llueveAhora = llueve; ponerPronSub(); ponerAviso(aviso);
     } catch(e){ errorPanel = true; }
     limpiar(); pintarCanchas();
