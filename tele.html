@@ -19,15 +19,27 @@
     radial-gradient(120% 90% at 85% 0%, var(--club2) 0%, var(--club) 38%, var(--hondo) 100%)}
   .marca{position:fixed; right:-2vw; bottom:-6vh; height:78vh; opacity:.07; pointer-events:none; z-index:0}
   .pantalla{position:relative; z-index:1; height:100vh; display:flex; flex-direction:column; padding:2vh 2vw 1.4vh}
-  header{display:flex; align-items:center; justify-content:space-between; height:9vh; margin-bottom:1vh}
-  .titulo{display:flex; align-items:center; gap:1.2vw}
+  header{display:flex; align-items:center; justify-content:space-between; height:12.5vh; margin-bottom:.6vh; gap:1vw}
+  .titulo{display:flex; align-items:center; gap:1vw; white-space:nowrap}
   .escudo img{height:calc(var(--u)*6.4); width:auto; display:block}
-  header h1{font-size:calc(var(--u)*3.4); font-weight:800; letter-spacing:.01em; line-height:1}
+  header h1{font-size:calc(var(--u)*3); font-weight:800; letter-spacing:.01em; line-height:1}
   header h1 small{display:block; font-size:.5em; font-weight:600; color:var(--suave); margin-top:.25em;
     letter-spacing:.14em; text-transform:uppercase}
   #reloj{font-size:calc(var(--u)*5.4); font-weight:800; font-variant-numeric:tabular-nums; line-height:1}
-  #fecha{font-size:calc(var(--u)*1.9); color:var(--suave); margin-right:1.5vw; font-weight:600}
-  .der{display:flex; align-items:baseline}
+  #reloj .seg{font-size:.55em; color:var(--suave); font-weight:700; margin-left:.08em}
+  .pron{display:flex; gap:calc(var(--u)*.45); flex:1 1 0; min-width:0; justify-content:center}
+  .ph{display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,.24);
+    border-radius:calc(var(--u)*.8); padding:calc(var(--u)*.3) calc(var(--u)*.6); min-width:calc(var(--u)*5.6);
+    font-variant-numeric:tabular-nums; line-height:1.1}
+  .ph.ahora{outline:2px solid rgba(255,255,255,.45)}
+  .ph .h{font-size:calc(var(--u)*1.5); font-weight:700; color:var(--suave)}
+  .ph .m{display:flex; align-items:center; gap:calc(var(--u)*.2); font-size:calc(var(--u)*2.1); font-weight:800}
+  .ph svg{width:calc(var(--u)*2.8); height:calc(var(--u)*2.8)}
+  .ph .p{font-size:calc(var(--u)*1.5); font-weight:700; color:#bcd0c2}
+  .ph .mm{font-size:calc(var(--u)*1.35); font-weight:700; color:#9fd3ff}
+  .ph.lluvia .p{color:#9fd3ff}
+  #fecha{font-size:calc(var(--u)*1.6); color:var(--suave); font-weight:600; margin-top:.3em}
+  .der{display:flex; flex-direction:column; align-items:flex-end; white-space:nowrap}
 
   .grilla{flex:1; min-height:0; position:relative; display:grid;
     grid-template-columns: calc(var(--u)*11) repeat(8, minmax(0, 1fr));
@@ -84,9 +96,10 @@
   <header>
     <div class="titulo">
       <div class="escudo"><img src="escudo.png" alt="Club San Martín"></div>
-      <h1>Canchas de tenis<small>Club San Martín · Reservas</small></h1>
+      <h1>Canchas de tenis<small>Club San Martín</small></h1>
     </div>
-    <div class="der"><div id="fecha"></div><div id="reloj">--:--</div></div>
+    <div class="pron" id="pron"></div>
+    <div class="der"><div id="reloj">--:--</div><div id="fecha"></div></div>
   </header>
   <div class="grilla" id="grilla"><div id="mensaje"></div></div>
   <footer>
@@ -200,9 +213,105 @@ function ajustarTexto(el){
   achicar(9);
 }
 
+/* ---------- pronostico de las proximas 6 horas (Open-Meteo; si no responde, la hoja Pronostico del monitor) ---------- */
+const LAT = -34.607, LON = -58.531;
+const MODELOS = ["best_match", "gfs_seamless", "ecmwf_ifs025", "icon_seamless", "gem_seamless", "jma_seamless"];
+function icono(prob, mm, noche){
+  const sol = noche ? '<path d="M22 8a10 10 0 1 0 8 15 8 8 0 0 1-8-15z" fill="#c4d3f0"/>' : '<circle cx="17" cy="15" r="7" fill="#ffd23f"/>';
+  const nube = '<path d="M12 27h17a6 6 0 0 0 0-12 8 8 0 0 0-15-1 6.5 6.5 0 0 0-2 13z" fill="#e3e9ef"/>';
+  const gotas = n => Array.from({length:n},(_,i)=>`<line x1="${14+i*6}" y1="30" x2="${12+i*6}" y2="35" stroke="#7fc0ff" stroke-width="2.6" stroke-linecap="round"/>`).join("");
+  let c;
+  if (mm >= 2 || prob >= 70) c = nube + gotas(3);
+  else if (mm > 0.1 || prob >= 40) c = nube + gotas(1);
+  else if (prob >= 20) c = sol + nube;
+  else c = sol;
+  return `<svg viewBox="0 0 40 40" aria-hidden="true">${c}</svg>`;
+}
+function consenso(j){      // los mm de cada hora = lo que dicen AL MENOS 2 modelos (uno solo puede marcar lluvia que no hay)
+  const h = j.hourly, out = {time: h.time};
+  for (const k of ["precipitation_probability", "is_day", "temperature_2m"]) out[k] = h[k + "_best_match"] ?? h[k] ?? [];
+  const cols = Object.keys(h).filter(k => k.startsWith("precipitation_") && !k.startsWith("precipitation_probability"));
+  out.precipitation = h.time.map((_, i) => {
+    const v = cols.map(c => h[c][i]).filter(x => x != null).sort((a, b) => b - a);
+    return v.length >= 2 ? v[1] : 0;
+  });
+  return out;
+}
+function pronosticoRespaldo(){
+  return new Promise((ok, mal) => {
+    const cb = "pr" + Date.now(), s = document.createElement("script");
+    const limpiar = () => { delete window[cb]; s.remove(); clearTimeout(t); };
+    const t = setTimeout(() => { limpiar(); mal(new Error("timeout")); }, 15000);
+    window[cb] = resp => {
+      limpiar();
+      try {
+        const H = {time:[],precipitation:[],precipitation_probability:[],is_day:[],temperature_2m:[]};
+        (resp.table.rows || []).forEach(r => {
+          const v = k => r.c?.[k]?.v;
+          if (!v(0)) return;
+          H.time.push(String(v(0))); H.precipitation.push(v(1) ?? 0); H.precipitation_probability.push(v(2) ?? 0);
+          H.is_day.push(v(3) ?? 1); H.temperature_2m.push(v(4));
+        });
+        H.time.length ? ok(H) : mal(new Error("vacia"));
+      } catch(e){ mal(e); }
+    };
+    s.onerror = () => { limpiar(); mal(new Error("red")); };
+    s.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=Pronostico&headers=1&tqx=responseHandler:${cb}&_=${Date.now()}`;
+    document.body.appendChild(s);
+  });
+}
+function demoPron(){
+  const b = new Date(); b.setMinutes(0, 0, 0);
+  const H = {time:[],precipitation:[],precipitation_probability:[],is_day:[],temperature_2m:[]};
+  for (let k = -1; k < 12; k++){
+    const x = new Date(b.getTime() + k * 3600000), hr = x.getHours();
+    H.time.push(`${x.getFullYear()}-${f2(x.getMonth()+1)}-${f2(x.getDate())}T${f2(hr)}:00`);
+    H.precipitation.push(k === 3 ? 0.8 : k === 4 ? 2.4 : 0); H.precipitation_probability.push(k < 2 ? 10 : k === 2 ? 40 : k < 6 ? 80 : 25);
+    H.is_day.push(hr >= 7 && hr < 20 ? 1 : 0); H.temperature_2m.push(24 - k);
+  }
+  return H;
+}
+let clima = null, reintentoClima = null;
+function pintarClima(){
+  const el = document.getElementById("pron");
+  if (!clima){ el.innerHTML = ""; return; }
+  const h = clima, ahora = new Date();
+  let i0 = h.time.findIndex(t => new Date(t) > new Date(ahora.getTime() - 3600000));    // la hora en curso
+  if (i0 < 0) { el.innerHTML = ""; return; }
+  let html = "";
+  for (let i = i0; i < i0 + 6 && i < h.time.length; i++){
+    const t = new Date(h.time[i]), p = h.precipitation_probability[i] ?? 0, mm = h.precipitation[i] ?? 0;
+    html += `<div class="ph${i === i0 ? " ahora" : ""}${(p >= 60 || mm >= 0.5) ? " lluvia" : ""}">
+      <div class="h">${i === i0 ? "Ahora" : t.getHours() + " h"}</div>
+      <div class="m">${icono(p, mm, h.is_day[i] === 0)}${Math.round(h.temperature_2m[i] ?? 0)}°</div>
+      <div class="p">${p}%</div>${mm >= 0.1 ? `<div class="mm">${mm.toFixed(1).replace(".", ",")} mm</div>` : ""}</div>`;
+  }
+  el.innerHTML = html;
+}
+async function cargarClima(){          // 1 vez por hora alcanza; si falla, reintenta a los 5 minutos
+  clearTimeout(reintentoClima);
+  let h = null;
+  try {
+    if (DEMO) h = demoPron();
+    else {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}` +
+        `&hourly=precipitation,precipitation_probability,is_day,temperature_2m` +
+        `&models=${MODELOS.join(",")}&forecast_days=2&timezone=America%2FArgentina%2FBuenos_Aires`;
+      const r = await fetch(url), d = await r.json();
+      if (!r.ok || d.error || !d.hourly) throw new Error("Open-Meteo no responde");
+      h = consenso(d);
+    }
+  } catch(e){
+    try { h = await pronosticoRespaldo(); } catch(e2){ h = null; }
+  }
+  if (h) clima = h;
+  pintarClima();
+  reintentoClima = setTimeout(cargarClima, (h ? 60 : 5) * 60 * 1000);
+}
+
 function reloj(){
   const d = new Date();
-  document.getElementById("reloj").textContent = `${f2(d.getHours())}:${f2(d.getMinutes())}`;
+  document.getElementById("reloj").innerHTML = `${f2(d.getHours())}:${f2(d.getMinutes())}<span class="seg">:${f2(d.getSeconds())}</span>`;
   document.getElementById("fecha").textContent = `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`;
 }
 
@@ -244,9 +353,9 @@ function cargar(){
   document.body.appendChild(s);
 }
 
-reloj(); cargar(); pintar();
+reloj(); cargar(); pintar(); cargarClima();
 setInterval(reloj, 1000);
-setInterval(pintar, 30000);          // la ventana se corre sola cada 30'
+setInterval(() => { pintar(); pintarClima(); }, 30000);          // la ventana se corre sola cada 30'
 setInterval(cargar, 60000);
 </script>
 </body>
