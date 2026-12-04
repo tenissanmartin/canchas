@@ -18,8 +18,11 @@
     font-family:Barlow,"Segoe UI",Roboto,Arial,sans-serif}
   body{background:radial-gradient(120% 90% at 85% 0%, var(--club2) 0%, var(--club) 38%, var(--hondo) 100%)}
   .marca{position:fixed; right:-2vw; bottom:-6vh; height:78vh; opacity:.06; pointer-events:none; z-index:0;
-    animation:deriva 15min ease-in-out infinite alternate}      /* se mueve despacio: evita que se queme la pantalla */
-  @keyframes deriva{from{transform:translate(-26vw,-8vh)} to{transform:translate(2vw,8vh)}}
+    animation:deriva-x 28s ease-in-out infinite alternate, deriva-y 19s ease-in-out infinite alternate,
+              deriva-giro 34s ease-in-out infinite alternate}      /* se pasea por toda la pantalla: evita que se queme */
+  @keyframes deriva-x{from{translate:-34vw 0} to{translate:6vw 0}}
+  @keyframes deriva-y{from{transform:translateY(-14vh)} to{transform:translateY(12vh)}}
+  @keyframes deriva-giro{from{rotate:-7deg} to{rotate:7deg}}
   .pantalla{position:relative; z-index:1; height:100vh; display:flex; flex-direction:column; padding:2.2vh 2vw 1.6vh}
 
   /* ---- encabezado: solo el club y la hora ---- */
