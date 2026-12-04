@@ -44,7 +44,7 @@
   .bloque{border-radius:calc(var(--u)*.8); display:flex; flex-direction:column; align-items:center;
     justify-content:center; text-align:center; line-height:1.08; padding:0 .5vw; z-index:1; overflow:hidden;
     border:2px solid rgba(0,0,0,.25)}
-  .bloque b{font-size:calc(var(--u)*2.4); font-weight:800}
+  .bloque b{font-size:calc(var(--u)*2.4); font-weight:800; white-space:pre}
   .bloque i{font-style:normal; font-size:calc(var(--u)*1.35); font-weight:700; opacity:.85; text-transform:uppercase;
     letter-spacing:.08em; margin-bottom:.15em}
   .bloque.corto b{font-size:calc(var(--u)*1.8)}
@@ -164,12 +164,13 @@ function pintar(){
         if (!det && corto && principal === "Mantenimiento") principal = "Mant.";
         el.innerHTML = (det ? `<i></i>` : "") + `<b></b>`;
         if (det) el.querySelector("i").textContent = tipo;
-        el.querySelector("b").textContent = principal;
+        el.querySelector("b").textContent = principal.replace(" / ", String.fromCharCode(10));
         if (new Date(ini.getTime() + fin * 30 * 60000) <= ahora) el.classList.add("pasado");
       } else el.className = "celda";
       g.appendChild(el); k = fin;
     }
   }
+  g.querySelectorAll(".bloque").forEach(ajustarTexto);       // letra mas chica si el texto no entra
   const barra = document.createElement("div"); barra.id = "ahora";
   const frac = (ahora - ini) / (COLS * 30 * 60000);
   barra.style.left = `calc(var(--u)*11 + (100% - var(--u)*11) * ${frac.toFixed(5)} - var(--u)*.22)`;
@@ -182,6 +183,20 @@ function pintar(){
     msg.style.display = "flex";
     msg.textContent = errorRed ? "Sin conexión. Reintentando…" : "Sin reservas para mostrar en este momento";
   } else msg.style.display = "none";
+}
+
+function ajustarTexto(el){
+  const b = el.querySelector("b"), et = el.querySelector("i");
+  const px0 = parseFloat(getComputedStyle(b).fontSize);
+  const entra = () => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
+  const achicar = minimo => { let px = px0; b.style.fontSize = px + "px";
+    while (!entra() && px > minimo){ px *= 0.94; b.style.fontSize = px + "px"; } return entra(); };
+  if (achicar(px0 * 0.62)) return;               // primero con la etiqueta chica de arriba; si no entra, sin ella
+  if (!et){ b.style.whiteSpace = "pre-line"; achicar(9); return; }
+  et.style.display = "none";
+  if (achicar(px0 * 0.62)) return;
+  b.style.whiteSpace = "pre-line";               // ultimo recurso: que el nombre se parta en renglones
+  achicar(9);
 }
 
 function reloj(){
