@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Canchas – reservas</title>
+<style>
+  :root{
+    --u: min(1vw, 1.78vh);           /* unidad: escala igual en cualquier tele */
+    --club:#1f4d36; --club2:#2f6b4c; --hondo:#0d2a1d;     /* verde del club */
+    --polvo:#c8643b; --polvo2:#b5552f;                    /* arcilla */
+    --crema:#f4f1ea; --suave:#bcd0c2;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%; color:var(--crema); overflow:hidden; cursor:none;
+    font-family:Barlow,"Segoe UI",Roboto,Arial,sans-serif}
+  body{background:
+    radial-gradient(120% 90% at 85% 0%, var(--club2) 0%, var(--club) 38%, var(--hondo) 100%)}
+  .marca{position:fixed; right:-2vw; bottom:-6vh; height:78vh; opacity:.07; pointer-events:none; z-index:0}
+  .pantalla{position:relative; z-index:1; height:100vh; display:flex; flex-direction:column; padding:2vh 2vw 1.4vh}
+  header{display:flex; align-items:center; justify-content:space-between; height:9vh; margin-bottom:1vh}
+  .titulo{display:flex; align-items:center; gap:1.2vw}
+  .escudo img{height:calc(var(--u)*6.4); width:auto; display:block}
+  header h1{font-size:calc(var(--u)*3.4); font-weight:800; letter-spacing:.01em; line-height:1}
+  header h1 small{display:block; font-size:.5em; font-weight:600; color:var(--suave); margin-top:.25em;
+    letter-spacing:.14em; text-transform:uppercase}
+  #reloj{font-size:calc(var(--u)*5.4); font-weight:800; font-variant-numeric:tabular-nums; line-height:1}
+  #fecha{font-size:calc(var(--u)*1.9); color:var(--suave); margin-right:1.5vw; font-weight:600}
+  .der{display:flex; align-items:baseline}
+
+  .grilla{flex:1; min-height:0; position:relative; display:grid;
+    grid-template-columns: calc(var(--u)*11) repeat(8, minmax(0, 1fr));
+    grid-template-rows: calc(var(--u)*3.6) repeat(8, minmax(0, 1fr));
+    gap:calc(var(--u)*.35)}
+  .hora{font-size:calc(var(--u)*2); font-weight:700; color:var(--suave); display:flex; align-items:flex-end;
+    padding-left:.4vw; border-left:2px solid rgba(255,255,255,.22); font-variant-numeric:tabular-nums}
+  .hora.entera{color:#fff}
+  .cancha{display:flex; align-items:center; font-size:calc(var(--u)*2.6); font-weight:800;
+    background:var(--polvo2); color:#fff; border-radius:calc(var(--u)*.8); padding-left:calc(var(--u)*1.2)}
+  .cancha span{font-size:.55em; margin-right:.35em; font-weight:700; opacity:.9; text-transform:uppercase;
+    letter-spacing:.06em}
+  .celda{border-radius:calc(var(--u)*.8); background:rgba(0,0,0,.22); border:2px solid rgba(255,255,255,.10)}
+  .bloque{border-radius:calc(var(--u)*.8); display:flex; flex-direction:column; align-items:center;
+    justify-content:center; text-align:center; line-height:1.08; padding:0 .5vw; z-index:1; overflow:hidden;
+    border:2px solid rgba(0,0,0,.25)}
+  .bloque b{font-size:calc(var(--u)*2.4); font-weight:800}
+  .bloque i{font-style:normal; font-size:calc(var(--u)*1.35); font-weight:700; opacity:.85; text-transform:uppercase;
+    letter-spacing:.08em; margin-bottom:.15em}
+  .bloque.corto b{font-size:calc(var(--u)*1.8)}
+  .bloque.doble b{font-size:calc(var(--u)*1.95)}
+  .bloque.corto.doble b{font-size:calc(var(--u)*1.45)}
+  .bloque.corto i{display:none}
+  .leyenda span{white-space:nowrap}
+  .t-reservada{background:var(--crema); color:#0d2a1d}
+  .t-interclub{background:var(--polvo2); color:#fff}
+  .t-escuelita{background:#7be3a3; color:#0d2a1d}
+  .t-riego{background:#3d86cc; color:#fff}
+  .t-mantenimiento{background:#f6c453; color:#2c1f02}
+  .t-noapta{background:#c2362b; color:#fff}
+  .t-otro{background:#c9d2dc; color:#000}
+  .pasado{opacity:.4}
+  .sin{background:repeating-linear-gradient(45deg,rgba(0,0,0,.18),rgba(0,0,0,.18) .8vw,rgba(255,255,255,.05) .8vw,rgba(255,255,255,.05) 1.6vw);
+       border:2px dashed rgba(255,255,255,.2); border-radius:calc(var(--u)*.8)}
+  #ahora{position:absolute; top:0; bottom:0; width:calc(var(--u)*.45); background:#ffd23f; z-index:5;
+    border-radius:4px}
+  #ahora::before{content:"AHORA"; position:absolute; top:calc(var(--u)*-.2); left:50%; transform:translateX(-50%);
+    background:#ffd23f; color:#2c1f02; font-weight:800; font-size:calc(var(--u)*1.5); padding:.1em .5em;
+    border-radius:6px; letter-spacing:.06em}
+  #mensaje{position:absolute; inset:0; display:none; align-items:center; justify-content:center; z-index:9;
+    background:#0d2a1de8; font-size:calc(var(--u)*3.2); font-weight:800; text-align:center; padding:0 6vw}
+  footer{height:6vh; display:flex; align-items:center; justify-content:space-between;
+    font-size:calc(var(--u)*1.5); color:var(--suave); font-weight:600; gap:2vw}
+  footer > div:last-child{white-space:nowrap}
+  .leyenda{display:flex; gap:1.2vw; align-items:center}
+  .leyenda i{display:inline-block; width:calc(var(--u)*1.8); height:calc(var(--u)*1.8); border-radius:5px;
+    margin-right:.5vw; vertical-align:-.25em}
+  #viejo{color:#ffd23f; font-weight:800}
+</style>
+</head>
+<body>
+<img class="marca" src="escudo.png" alt="">
+<div class="pantalla">
+  <header>
+    <div class="titulo">
+      <div class="escudo"><img src="escudo.png" alt="Club San Martín"></div>
+      <h1>Canchas de tenis<small>Club San Martín · Reservas</small></h1>
+    </div>
+    <div class="der"><div id="fecha"></div><div id="reloj">--:--</div></div>
+  </header>
+  <div class="grilla" id="grilla"><div id="mensaje"></div></div>
+  <footer>
+    <div class="leyenda">
+      <span><i class="t-reservada"></i>Reservada</span>
+      <span><i class="t-interclub"></i>Interclub</span>
+      <span><i class="t-escuelita"></i>Escuelita</span>
+      <span><i class="t-riego"></i>Riego</span>
+      <span><i class="t-mantenimiento"></i>Mantenimiento</span>
+      <span><i class="t-noapta"></i>No apta</span>
+    </div>
+    <div><span id="viejo"></span> <span id="act"></span> · v2026.12.04</div>
+  </footer>
+</div>
+
+<script>
+const SHEET_ID = "1PG3i9REmkVNca0jTKIT0Y7H42AoKoWfwW_cdHV8ZGAk";
+const DEMO = location.hash === "#demo";
+const COLS = 8, ANTES_MIN = 60;                 // ventana: 1 h atras + 3 h adelante, en 8 columnas de 30'
+const DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const f2 = n => String(n).padStart(2, "0");
+let datos = {}, leido = null, errorRed = false;     // datos[cancha] = {"HH:MM": "Tipo~Detalle"}
+
+function claseTipo(t){
+  const x = t.toLowerCase();
+  if (x.startsWith("reserv")) return "t-reservada";
+  if (x.startsWith("interclub")) return "t-interclub";
+  if (x.startsWith("escuel")) return "t-escuelita";
+  if (x.startsWith("riego")) return "t-riego";
+  if (x.startsWith("manten")) return "t-mantenimiento";
+  if (x.startsWith("no apta")) return "t-noapta";
+  return "t-otro";
+}
+
+function inicioVentana(ahora){
+  const d = new Date(ahora);
+  d.setMinutes(d.getMinutes() < 30 ? 0 : 30, 0, 0);
+  return new Date(d.getTime() - ANTES_MIN * 60000);
+}
+
+function pintar(){
+  const ahora = new Date(), ini = inicioVentana(ahora), g = document.getElementById("grilla");
+  const msg = document.getElementById("mensaje");
+  [...g.children].forEach(c => { if (c.id !== "mensaje") c.remove(); });
+  const vacio = document.createElement("div"); vacio.style.gridArea = "1 / 1"; g.appendChild(vacio);
+  const turnos = [];
+  for (let k = 0; k < COLS; k++){
+    const t = new Date(ini.getTime() + k * 30 * 60000);
+    turnos.push(`${f2(t.getHours())}:${f2(t.getMinutes())}`);
+    const h = document.createElement("div");
+    h.className = "hora" + (t.getMinutes() === 0 ? " entera" : "");
+    h.textContent = turnos[k]; h.style.gridArea = `1 / ${k + 2}`; g.appendChild(h);
+  }
+  for (let c = 1; c <= 8; c++){
+    const n = document.createElement("div"); n.className = "cancha";
+    n.innerHTML = `<span>Cancha</span>${c}`; n.style.gridArea = `${c + 1} / 1`; g.appendChild(n);
+    const fila = datos[c] || {};
+    let k = 0;
+    while (k < COLS){
+      const valor = fila[turnos[k]];
+      if (valor === undefined){                      // ese turno no se leyo: no afirmamos que esta libre
+        const s = document.createElement("div"); s.className = "sin"; s.style.gridArea = `${c + 1} / ${k + 2}`;
+        g.appendChild(s); k++; continue;
+      }
+      let fin = k + 1;
+      while (fin < COLS && fila[turnos[fin]] === valor) fin++;
+      const el = document.createElement("div");
+      el.style.gridArea = `${c + 1} / ${k + 2} / ${c + 2} / ${fin + 2}`;
+      const i = valor.indexOf("~"), tipo = i < 0 ? valor : valor.slice(0, i), det = i < 0 ? "" : valor.slice(i + 1);
+      if (tipo){
+        const corto = fin - k === 1;
+        el.className = "bloque " + claseTipo(tipo) + (corto ? " corto" : "") + (det.includes(" / ") ? " doble" : "");
+        let principal = det || tipo.replace(/ \(club\)$/, "");
+        if (!det && corto && principal === "Mantenimiento") principal = "Mant.";
+        el.innerHTML = (det ? `<i></i>` : "") + `<b></b>`;
+        if (det) el.querySelector("i").textContent = tipo;
+        el.querySelector("b").textContent = principal;
+        if (new Date(ini.getTime() + fin * 30 * 60000) <= ahora) el.classList.add("pasado");
+      } else el.className = "celda";
+      g.appendChild(el); k = fin;
+    }
+  }
+  const barra = document.createElement("div"); barra.id = "ahora";
+  const frac = (ahora - ini) / (COLS * 30 * 60000);
+  barra.style.left = `calc(var(--u)*11 + (100% - var(--u)*11) * ${frac.toFixed(5)} - var(--u)*.22)`;
+  g.appendChild(barra);
+  const viejo = document.getElementById("viejo"), act = document.getElementById("act");
+  const min = leido ? Math.round((ahora - leido) / 60000) : null;
+  act.textContent = leido ? `Actualizado ${f2(leido.getHours())}:${f2(leido.getMinutes())}` : "";
+  viejo.textContent = (min !== null && min > 40) ? "⚠ Datos viejos ·" : "";
+  if (!Object.keys(datos).length){
+    msg.style.display = "flex";
+    msg.textContent = errorRed ? "Sin conexión. Reintentando…" : "Sin reservas para mostrar en este momento";
+  } else msg.style.display = "none";
+}
+
+function reloj(){
+  const d = new Date();
+  document.getElementById("reloj").textContent = `${f2(d.getHours())}:${f2(d.getMinutes())}`;
+  document.getElementById("fecha").textContent = `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`;
+}
+
+function demo(){
+  const ahora = new Date(), ini = inicioVentana(ahora), t = k => { const d = new Date(ini.getTime() + k*30*60000); return `${f2(d.getHours())}:${f2(d.getMinutes())}`; };
+  const op = ["Reservada~Maiorana G. / Lasarte M.","Reservada~Vittori L.","Reservada~Clase · Leczynszky","Interclub","Escuelita","Riego","Mantenimiento","No apta (club)","",""];
+  datos = {};
+  for (let c = 1; c <= 8; c++){
+    datos[c] = {};
+    for (let k = 0; k < 10; k++) datos[c][t(k)] = ((c * 3 + Math.floor(k / 2) * 5 + k) % 7 < 4) ? op[(c + Math.floor(k / 2) * 3) % op.length] : "";
+  }
+  datos[2][t(3)] = "Reservada~Cofano V. / De Matos D."; datos[2][t(4)] = "Reservada~Cofano V. / De Matos D.";
+  leido = new Date(ahora.getTime() - 4 * 60000);
+}
+
+function cargar(){
+  if (DEMO){ demo(); pintar(); return; }
+  const cb = "cb" + Date.now(), s = document.createElement("script");
+  const limpiar = () => { delete window[cb]; s.remove(); clearTimeout(t); };
+  const t = setTimeout(() => { errorRed = true; limpiar(); pintar(); }, 15000);
+  window[cb] = resp => {
+    try {
+      const nuevo = {}; let lei = null;
+      (resp.table.rows || []).forEach(r => {
+        const c = r.c?.[0]?.v, l = String(r.c?.[1]?.v ?? ""), tx = String(r.c?.[2]?.v ?? "");
+        if (!c || !tx) return;
+        const m = l.match(/(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2})/);
+        if (m) lei = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]);
+        const fila = {};
+        tx.split("|").forEach(p => { const i = p.indexOf("="); if (i > 0) fila[p.slice(0, i)] = p.slice(i + 1); });
+        nuevo[Math.round(c)] = fila;
+      });
+      datos = nuevo; leido = lei; errorRed = false;
+    } catch(e){ errorRed = true; }
+    limpiar(); pintar();
+  };
+  s.onerror = () => { errorRed = true; limpiar(); pintar(); };
+  s.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=Reservas&headers=1&tqx=responseHandler:${cb}&_=${Date.now()}`;
+  document.body.appendChild(s);
+}
+
+reloj(); cargar(); pintar();
+setInterval(reloj, 1000);
+setInterval(pintar, 30000);          // la ventana se corre sola cada 30'
+setInterval(cargar, 60000);
+</script>
+</body>
+</html>
