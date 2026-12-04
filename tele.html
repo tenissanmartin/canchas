@@ -162,8 +162,9 @@ function pintar(){
         el.className = "bloque " + claseTipo(tipo) + (corto ? " corto" : "") + (det.includes(" / ") ? " doble" : "");
         let principal = det || tipo.replace(/ \(club\)$/, "");
         if (!det && corto && principal === "Mantenimiento") principal = "Mant.";
-        el.innerHTML = (det ? `<i></i>` : "") + `<b></b>`;
-        if (det) el.querySelector("i").textContent = tipo;
+        const conEtiqueta = det && !tipo.toLowerCase().startsWith("reserv");   // "Reservada" se sobreentiende
+        el.innerHTML = (conEtiqueta ? `<i></i>` : "") + `<b></b>`;
+        if (conEtiqueta) el.querySelector("i").textContent = tipo;
         el.querySelector("b").textContent = principal.replace(" / ", String.fromCharCode(10));
         if (new Date(ini.getTime() + fin * 30 * 60000) <= ahora) el.classList.add("pasado");
       } else el.className = "celda";
